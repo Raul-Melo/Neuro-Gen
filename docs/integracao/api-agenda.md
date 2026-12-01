@@ -458,3 +458,32 @@ curl -s -X PATCH http://localhost:8080/api/v1/tasks/$TASK_ID/subtasks/$SUBTASK_I
 curl -s "http://localhost:8080/api/v1/tasks?status=IN_PROGRESS" \
   -H "Authorization: Bearer $TOKEN" | jq 'length'
 ```
+
+---
+
+## GET /search — Busca global (RF-06.4)
+
+Busca por texto em **tarefas e eventos** do usuário, com filtros opcionais. Correspondência
+case-insensitive em título e descrição.
+
+Base URL: `/api/v1/search` · requer `Authorization: Bearer <accessToken>`.
+
+**Query params (todos opcionais):**
+
+| Param | Descrição |
+|-------|-----------|
+| `q` | Texto a buscar (vazio retorna todos, sujeito aos filtros) |
+| `status` | Filtra tarefas por status (ex.: `PENDING`, `DONE`); **omite eventos** quando informado |
+| `categoryId` | Filtra por categoria (UUID) |
+
+```bash
+curl "http://localhost:8080/api/v1/search?q=cálculo" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+[
+  { "type": "TASK",  "id": "…", "title": "Estudar cálculo", "status": "PENDING", "categoryId": null, "date": "2026-12-05" },
+  { "type": "EVENT", "id": "…", "title": "Reunião de cálculo", "status": "APPOINTMENT", "categoryId": null, "date": "2026-12-03T14:00:00Z" }
+]
+```

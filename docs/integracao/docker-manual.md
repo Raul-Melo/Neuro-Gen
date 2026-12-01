@@ -102,6 +102,9 @@ docker compose -f docker-compose.full.yml down
 | `neurogen-postgres` | `postgres:16-alpine` | **127.0.0.1:5433** | — |
 | `neurogen-pgadmin` | `dpage/pgadmin4` | **127.0.0.1:5050** | http://localhost:5050 |
 | `neurogen-app` | Build local | 8080 | http://localhost:8080 |
+| `neurogen-frontend` | Build local (nginx) | **0.0.0.0:3000** | http://localhost:3000 |
+
+O container `neurogen-frontend` serve o build de produção do frontend (React/Vite) via nginx na porta 3000. O nginx atua como proxy reverso: requisições para `/api/**` e `/actuator/**` são encaminhadas ao backend.
 
 > Ambas as portas estão vinculadas ao **loopback** (`127.0.0.1`), não a `0.0.0.0`. Isso impede acesso de outras máquinas na rede local — adequado para ambiente de desenvolvimento.
 
@@ -222,7 +225,9 @@ As variáveis de ambiente da aplicação só são necessárias no `docker-compos
 | `DB_USERNAME` | `neurogen` | Usuário |
 | `DB_PASSWORD` | _(via .env)_ | **Sem default** — falha intencionalmente se não definido |
 | `SENSITIVE_DATA_KEY` | _(via .env)_ | **Obrigatória** — 64 chars hex |
-| `SPRING_PROFILES_ACTIVE` | `prod` | Perfil Spring |
+| `JWT_PRIVATE_KEY` | _(via .env / `application-dev.yml`)_ | Chave RSA privada PKCS8 Base64 — **obrigatória em prod** |
+| `JWT_PUBLIC_KEY` | _(via .env / `application-dev.yml`)_ | Chave RSA pública X.509 Base64 — **obrigatória em prod** |
+| `SPRING_PROFILES_ACTIVE` | `prod` | Perfil Spring (`dev` em desenvolvimento local) |
 
 ---
 
@@ -285,11 +290,35 @@ PGADMIN_PASSWORD=suaSenhaAdmin
 
 ---
 
-## Integração com frontend (CORS)
+## Integração com frontend (CORS e proxy nginx)
 
-O backend permite requisições de frontends locais nas portas 3000 e 5173. Não é necessário proxy no frontend — as requisições podem ir diretamente para `http://localhost:8080`.
+O backend permite requisições de frontends locais nas origens `http://localhost:3000` e `http://localhost:5173`. Os headers `Authorization`, `Content-Type`, `X-Requested-With` e `X-Vault-Session` estão explicitamente permitidos.
 
-Se o frontend usar proxy configurado (ex.: `vite.config.ts` ou `next.config.js`), o CORS não é relevante para as chamadas proxied — mas os cookies `SameSite` e os headers `Authorization` continuam funcionando normalmente.
+### Frontend em container Docker (nginx como proxy)
+
+Quando o frontend roda como container Docker, o nginx precisa encaminhar `/api/**` ao backend. **`localhost` dentro do container aponta para o próprio container** — use `host.docker.internal` (Docker Desktop no macOS/Windows):
+
+```nginx
+location /api/ {
+    proxy_pass http://host.docker.internal:8080/api/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+}
+```
+
+Se `host.docker.internal` não resolver (Linux nativo), use o IP do gateway Docker:
+
+```bash
+# Descobrir o IP do gateway
+docker inspect <container-name> --format '{{.NetworkSettings.Gateway}}'
+# Ou no Docker Desktop: normalmente 192.168.65.254
+```
+
+> **Sem `set $backend` + `resolver`:** a diretiva `set $backend http://host.docker.internal:8080` com `resolver 127.0.0.11` falha porque o DNS interno do Docker não resolve `host.docker.internal`. Use `proxy_pass` com o hostname literal ou com o IP direto.
+
+### Frontend fora do Docker (dev local)
+
+Sem container, o frontend pode chamar o backend diretamente em `http://localhost:8080` — sem proxy. O CORS já está configurado para essa origem.
 
 > **Registre um usuário antes de fazer login:** o banco inicia vazio. Use `POST /api/v1/auth/register` para criar a primeira conta.
 
@@ -318,6 +347,14 @@ spring:
     compose:
       enabled: false
 ```
+
+### `401 Unauthorized` após reiniciar o backend (token expirado inesperadamente)
+
+**Causa:** se `src/main/resources/application-dev.yml` não existir, o backend gera uma chave RSA efêmera por sessão. Tokens emitidos antes do reinício ficam inválidos (assinatura não confere com a nova chave).
+
+**Solução:** certifique-se de que `application-dev.yml` existe com `jwt-private-key` e `jwt-public-key` preenchidos (veja seção de chave JWT no [README.md](README.md)). Faça login novamente para obter um token assinado pela chave fixa.
+
+---
 
 ### `Port 8080 was already in use`
 

@@ -117,7 +117,7 @@ Requer PostgreSQL 16 rodando localmente com as credenciais do `application.yml` 
 .\mvnw test
 ```
 
-Resultado esperado: **90 testes, 0 falhas, 0 erros** em 18 classes de teste.
+Resultado esperado: **119 testes, 0 falhas, 0 erros** em 25 classes de teste.
 
 ### Por classe
 
@@ -156,8 +156,15 @@ Resultado esperado: **90 testes, 0 falhas, 0 erros** em 18 classes de teste.
 | `MoodScoreTest` | Domínio — emotional | 2 |
 | `EncryptedPayloadTest` | Domínio — vault | 3 |
 | `MasterKeyMetaTest` | Domínio — vault | 2 |
+| `NotificationChannelTest` | Domínio — notification | 6 |
+| `ReminderDispatchServiceTest` | Aplicação — notification | 5 |
+| `NotificationUseCaseTest` | Aplicação — notification | 5 |
+| `SearchUseCaseTest` | Aplicação — agenda | 4 |
+| `FocusMetricsTest` | Aplicação — focus | 2 |
+| `EmotionalExportTest` | Aplicação — emotional | 3 |
+| `RateLimiterTest` | Segurança — shared | 4 |
 | `NeuroGenIntegrationTest` | Integração (Testcontainers) | 2 |
-| **Total** | | **90** |
+| **Total** | | **119** |
 
 > **Teste de integração:** o `NeuroGenIntegrationTest` usa **Testcontainers** — sobe um PostgreSQL 16 real, aplica todas as migrations Flyway e valida que contas `APOIO` recebem 403 no Cofre e a tentativa é registrada na auditoria. Requer Docker rodando.
 
@@ -171,6 +178,7 @@ Ver os arquivos de integração de cada módulo nesta pasta:
 - [api-agenda.md](api-agenda.md) — Eventos e Tarefas
 - [api-focus.md](api-focus.md) — Sessões de foco
 - [api-emotional.md](api-emotional.md) — Regulação emocional
+- [api-notifications.md](api-notifications.md) — Central de notificações e canais (EPIC-03)
 - [api-audit.md](api-audit.md) — Auditoria imutável (consulta e referência)
 
 ### Swagger UI
@@ -185,7 +193,7 @@ Clique em **Authorize** (canto superior direito) e informe o access token no for
 
 | Variável | Padrão (dev) | Descrição |
 |---|---|---|
-| `SPRING_PROFILES_ACTIVE` | `default` | Use `prod` em produção |
+| `SPRING_PROFILES_ACTIVE` | `dev` | Carrega `application-dev.yml`. Use `prod` em produção |
 | `DB_HOST` | `localhost` | Host do PostgreSQL |
 | `DB_PORT` | `5432` | Porta interna Docker (5433 na máquina host) |
 | `DB_NAME` | `neurogen` | Nome do banco |
@@ -197,6 +205,8 @@ Clique em **Authorize** (canto superior direito) e informe o access token no for
 | `VAULT_DB_PASSWORD` | _(mesma senha)_ | Senha Vault |
 | `VAULT_DB_POOL_SIZE` | `5` | Tamanho pool Vault |
 | `SENSITIVE_DATA_KEY` | _(somente dev)_ | Chave AES-256 hex 64 chars — **OBRIGATÓRIA em prod** |
+| `JWT_PRIVATE_KEY` | _(em `application-dev.yml`)_ | Chave RSA privada PKCS8 Base64 — **OBRIGATÓRIA em prod** |
+| `JWT_PUBLIC_KEY` | _(em `application-dev.yml`)_ | Chave RSA pública X.509 Base64 — **OBRIGATÓRIA em prod** |
 | `PORT` | `8080` | Porta HTTP (Render/Railway injetam automaticamente) |
 
 ---
@@ -206,9 +216,12 @@ Clique em **Authorize** (canto superior direito) e informe o access token no for
 O backend tem CORS configurado para frontends locais. As origens permitidas em desenvolvimento são:
 
 ```
-http://localhost:3000   # Next.js / Create React App
+http://localhost:3000   # Next.js / Create React App / frontend Docker
 http://localhost:5173   # Vite
 ```
+
+Headers permitidos nas requisições: `Authorization`, `Content-Type`, `X-Requested-With`, `X-Vault-Session`.  
+Headers expostos nas respostas: `Authorization`, `X-Vault-Session`.
 
 Para adicionar outras origens, edite `application.yml`:
 
@@ -222,6 +235,8 @@ neurogen:
 ```
 
 Em produção, defina a variável de ambiente `NEUROGEN_CORS_ALLOWED_ORIGINS` com as origens separadas por vírgula, ou sobrescreva via `application-prod.yml`.
+
+> **Frontend via Docker (nginx proxy):** quando o frontend roda em container Docker e usa nginx como proxy reverso para o backend, as requisições partem de dentro do container. Use `host.docker.internal` (macOS/Windows Docker Desktop) ou o IP de gateway como destino do proxy (`192.168.65.254` no Docker Desktop padrão). `localhost` dentro do container aponta para o próprio container, não para o host.
 
 > **Importante:** se o login retornar `401 INVALID_CREDENTIALS` ao usar o frontend pela primeira vez, o banco pode estar vazio. Registre um usuário primeiro via `POST /api/v1/auth/register` antes de tentar o login.
 
@@ -238,9 +253,13 @@ Em produção, defina a variável de ambiente `NEUROGEN_CORS_ALLOWED_ORIGINS` co
 | Agenda — Eventos | `/api/v1/events` | JWT Bearer | [api-agenda.md](api-agenda.md) |
 | Agenda — Tarefas | `/api/v1/tasks` | JWT Bearer | [api-agenda.md](api-agenda.md) |
 | Sessões de Foco | `/api/v1/focus` | JWT Bearer | [api-focus.md](api-focus.md) |
+| Busca global | `/api/v1/search` | JWT Bearer | [api-agenda.md](api-agenda.md) |
 | Regulação Emocional | `/api/v1/emotional` | JWT Bearer | [api-emotional.md](api-emotional.md) |
+| Notificações | `/api/v1/notifications` | JWT Bearer | [api-notifications.md](api-notifications.md) |
 | Cofre Zero-Knowledge | `/api/v1/vault` | JWT Bearer (somente TITULAR) | [api-vault.md](api-vault.md) |
 | Auditoria | `ng_audit.*` (banco) | Consulta direta | [api-audit.md](api-audit.md) |
+
+> **Rate limiting (RNF-SEC.6):** os grupos `/api/v1/auth/*` e `/api/v1/vault/*` são limitados a **5 requisições/min por IP**, com bloqueio progressivo (dobra a cada violação, até 15 min). Excedido o limite, a resposta é `429 Too Many Requests` com header `Retry-After` e a tentativa é auditada (`RATE_LIMIT_EXCEEDED`). Configurável via `neurogen.security.rate-limit.*`.
 
 ### Cobertura CRUD por módulo
 
@@ -254,6 +273,9 @@ Em produção, defina a variável de ambiente `NEUROGEN_CORS_ALLOWED_ORIGINS` co
 | emotional (checkins) | ✅ POST /checkins | ✅ GET /checkins/{id} | ✅ GET /checkins | — (imutável) | ✅ DELETE /checkins/{id} | máx. 1/dia; AES-256-GCM |
 | emotional (journal) | ✅ POST /journal | ✅ GET /journal/{id} | ✅ GET /journal | ✅ PUT /journal/{id} | ✅ DELETE /journal/{id} | cifrado em repouso |
 | vault | ✅ POST /entries | ✅ GET /entries/{id} | ✅ GET /entries | ✅ PUT /entries/{id} | ✅ DELETE /entries/{id} | zero-knowledge; apenas TITULAR |
+| notifications | ✅ PUT /channels (upsert) | — | ✅ GET / (central 30d) + GET /channels | ✅ POST /{id}/confirm | — | disparo por motor agendado; janela de silêncio |
+
+> **Endpoints adicionais (RF Should):** `GET /api/v1/focus/metrics` (tempo de foco efetivo — RF-04.7), `GET /api/v1/emotional/checkins/export` (CSV — RF-05.8), `GET /api/v1/search` (busca global — RF-06.4), `POST /api/v1/tasks/{id}/archive` (arquivamento — RF-06.7).
 
 ---
 
@@ -296,6 +318,36 @@ O `accessToken` tem validade de **15 min**. Inclua-o em todas as chamadas proteg
 ```
 Authorization: Bearer <accessToken>
 ```
+
+---
+
+## Chave JWT e reinicios (dev)
+
+Em desenvolvimento, a chave RSA que assina os JWTs fica em `src/main/resources/application-dev.yml` (arquivo **não commitado** — listado no `.gitignore`). Isso garante que tokens permanecem válidos entre reinicios do DevTools.
+
+Se `application-dev.yml` não existir (clone limpo, CI, novo desenvolvedor), o backend gera uma chave efêmera por sessão. Nesse caso, tokens são invalidados a cada restart — **os usuários precisam fazer login novamente após qualquer reinício**.
+
+Para gerar um novo par de chaves RSA para dev:
+
+```powershell
+# PowerShell (.NET)
+$rsa = [System.Security.Cryptography.RSA]::Create(2048)
+$priv = [Convert]::ToBase64String($rsa.ExportPkcs8PrivateKey())
+$pub  = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo())
+Write-Output "jwt-private-key: `"$priv`""
+Write-Output "jwt-public-key:  `"$pub`""
+```
+
+Cole os valores em `src/main/resources/application-dev.yml`:
+
+```yaml
+neurogen:
+  security:
+    jwt-private-key: "<base64-pkcs8>"
+    jwt-public-key: "<base64-x509>"
+```
+
+Em produção, forneça via variáveis de ambiente `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY`.
 
 ---
 

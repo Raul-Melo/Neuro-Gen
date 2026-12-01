@@ -92,7 +92,7 @@ Cria uma nova conta. O e-mail fica em estado `PENDING_VERIFICATION` até a verif
 ```
 
 **400** — e-mail inválido, CPF inválido, data futura, senha fora do tamanho ou role desconhecida  
-**409** — e-mail já cadastrado
+**409** — e-mail ou CPF já cadastrado
 
 **curl**
 ```bash

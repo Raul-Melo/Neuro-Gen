@@ -108,6 +108,7 @@ br.com.sentinelcorp.Neuro_Gen.
 ├── agenda/          ← eventos (RRULE), tarefas, subtarefas, lembretes (nudge)
 ├── focus/           ← sessões Pomodoro com pausa/retomada
 ├── emotional/       ← check-ins de humor, diário cifrado
+├── notification/    ← motor de lembretes (EPIC-03): disparo agendado, nudge, janela de silêncio
 └── vault/           ← cofre zero-knowledge, DataSource isolado
 ```
 
@@ -128,8 +129,10 @@ Cada módulo é dividido em quatro camadas:
 | `identity` | `/api/v1/auth`, `/api/v1/users` | Registro, login (JWT + TOTP), verificação de e-mail, reset de senha, perfil |
 | `link` | `/api/v1/links` | Convite, aceite, revogação, permissões granulares por módulo |
 | `agenda` | `/api/v1/events`, `/api/v1/tasks` | Eventos com recorrência RRULE, tarefas, subtarefas, lembretes adaptativos |
-| `focus` | `/api/v1/focus` | Sessões Pomodoro — start, pause, resume, end |
-| `emotional` | `/api/v1/emotional` | Check-in diário de humor/energia, diário emocional cifrado |
+| `focus` | `/api/v1/focus` | Sessões Pomodoro — start, pause, resume, end; métrica de foco efetivo |
+| `emotional` | `/api/v1/emotional` | Check-in diário de humor/energia, diário emocional cifrado, exportação CSV |
+| `notification` | `/api/v1/notifications` | Motor de lembretes (EPIC-03): disparo agendado, nudge persistente, janela de silêncio, central in-app |
+| `agenda` (busca) | `/api/v1/search` | Busca global por texto em tarefas e eventos |
 | `vault` | `/api/v1/vault` | Cofre zero-knowledge — setup de chave mestra, abertura, entradas cifradas |
 
 ### Decisões arquiteturais (ADRs)
@@ -503,7 +506,7 @@ API_URL = https://neurogen.onrender.com
 .\mvnw test
 ```
 
-Resultado esperado: **90 testes, 0 falhas, 0 erros** em 18 classes.
+Resultado esperado: **119 testes, 0 falhas, 0 erros** em 25 classes.
 
 | Classe | Tipo | Nº |
 |---|---|---|
@@ -524,8 +527,15 @@ Resultado esperado: **90 testes, 0 falhas, 0 erros** em 18 classes.
 | `MoodScoreTest` | Domínio — emotional | 2 |
 | `EncryptedPayloadTest` | Domínio — vault | 3 |
 | `MasterKeyMetaTest` | Domínio — vault | 2 |
+| `NotificationChannelTest` | Domínio — notification | 6 |
+| `ReminderDispatchServiceTest` | Aplicação — notification | 5 |
+| `NotificationUseCaseTest` | Aplicação — notification | 5 |
+| `SearchUseCaseTest` | Aplicação — agenda | 4 |
+| `FocusMetricsTest` | Aplicação — focus | 2 |
+| `EmotionalExportTest` | Aplicação — emotional | 3 |
+| `RateLimiterTest` | Segurança — shared | 4 |
 | `NeuroGenIntegrationTest` | Integração (Testcontainers) | 2 |
-| **Total** | | **90** |
+| **Total** | | **119** |
 
 > O `NeuroGenIntegrationTest` sobe um PostgreSQL 16 real via **Testcontainers**, aplica todas as migrations Flyway e valida que contas `APOIO` recebem 403 no Cofre com a tentativa auditada. Requer Docker rodando.
 

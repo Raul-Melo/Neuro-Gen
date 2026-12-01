@@ -4,6 +4,8 @@ Base URL: `/api/v1/vault`
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 
+> **CORS:** o header `X-Vault-Session` está registrado nos `allowedHeaders` e `exposedHeaders` do backend. Nenhuma configuração adicional é necessária no frontend para requisições cross-origin.
+
 > **Zero-knowledge:** a aplicação nunca conhece o conteúdo plaintext. O cliente cifra com a senha mestra localmente (Argon2 → AES-256-GCM) e envia apenas o ciphertext. O servidor armazena bytes opacos — sem capacidade de decifragem.
 
 > **Restrição estrutural:** o papel `APOIO` é **bloqueado em todos os endpoints `/vault/**`** antes de chegar ao controller (RF-08.5). Não é possível delegar acesso ao Cofre via permissões de vínculo.
@@ -90,7 +92,7 @@ Abre o Cofre com a senha mestra. Retorna um token de sessão válido por 5 minut
 }
 ```
 
-**403** — senha mestra incorreta (registra falha na auditoria)  
+**401** — senha mestra incorreta (registra falha na auditoria)  
 **422** — Cofre não configurado
 
 ```bash
