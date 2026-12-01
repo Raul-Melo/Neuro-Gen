@@ -118,6 +118,37 @@ public class EmotionalUseCase {
         journals.delete(e.id());
     }
 
+    /**
+     * Exporta o histórico de check-ins do próprio usuário em CSV para portabilidade / uso com
+     * terapeuta (RF-05.8, RNF-INTEROP.2). Formato aberto; apenas dados do próprio titular.
+     */
+    @Transactional(readOnly = true)
+    public String exportCheckInsCsv(String requesterId, int periodDays) {
+        LocalDate to = LocalDate.now();
+        LocalDate from = to.minusDays(periodDays);
+        List<MoodCheckIn> list = checkIns.findByUserAndPeriod(UserId.of(requesterId), from, to);
+
+        StringBuilder csv = new StringBuilder("data,hora,humor,energia,nivel,notas\n");
+        for (MoodCheckIn c : list) {
+            csv.append(c.checkInDate()).append(',')
+               .append(c.checkInTime()).append(',')
+               .append(c.moodScore().value()).append(',')
+               .append(c.energyLevel().value()).append(',')
+               .append(c.moodLevel().name()).append(',')
+               .append(csvEscape(c.notes())).append('\n');
+        }
+        return csv.toString();
+    }
+
+    /** Escapa um campo CSV conforme RFC 4180 (aspas duplas + escape de aspas internas). */
+    private static String csvEscape(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        String escaped = value.replace("\"", "\"\"");
+        return "\"" + escaped + "\"";
+    }
+
     @Transactional(readOnly = true)
     public MoodTrendResult getTrend(String requesterId, String ownerId, int periodDays) {
         accessPolicy.requireModuleAccess(UserId.of(requesterId), UserId.of(ownerId), MODULE);
