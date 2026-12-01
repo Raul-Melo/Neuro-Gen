@@ -29,6 +29,7 @@ import javax.sql.DataSource;
                 "br.com.sentinelcorp.Neuro_Gen.agenda.infrastructure.persistence",
                 "br.com.sentinelcorp.Neuro_Gen.focus.infrastructure.persistence",
                 "br.com.sentinelcorp.Neuro_Gen.emotional.infrastructure.persistence",
+                "br.com.sentinelcorp.Neuro_Gen.notification.infrastructure.persistence",
                 "br.com.sentinelcorp.Neuro_Gen.shared.audit.infrastructure"
         },
         entityManagerFactoryRef = "entityManagerFactory",
@@ -63,6 +64,7 @@ public class CoreDataSourceConfig {
                         "br.com.sentinelcorp.Neuro_Gen.agenda.infrastructure.persistence",
                         "br.com.sentinelcorp.Neuro_Gen.focus.infrastructure.persistence",
                         "br.com.sentinelcorp.Neuro_Gen.emotional.infrastructure.persistence",
+                        "br.com.sentinelcorp.Neuro_Gen.notification.infrastructure.persistence",
                         "br.com.sentinelcorp.Neuro_Gen.shared.audit.infrastructure")
                 .persistenceUnit("core")
                 .build();
