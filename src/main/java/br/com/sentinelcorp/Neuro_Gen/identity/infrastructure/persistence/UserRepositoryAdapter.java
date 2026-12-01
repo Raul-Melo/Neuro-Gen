@@ -84,6 +84,11 @@ public class UserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public boolean existsByCpf(Cpf cpf) {
+        return userJpa.existsByCpf(cpf.digits());
+    }
+
+    @Override
     public void deleteById(UserId id) {
         totpJpa.findByUserId(id.value()).ifPresent(e -> totpJpa.deleteByUserId(id.value()));
         userJpa.deleteById(id.value());

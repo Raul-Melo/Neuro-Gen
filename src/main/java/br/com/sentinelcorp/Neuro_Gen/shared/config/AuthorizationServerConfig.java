@@ -18,10 +18,14 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 
+import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
 import java.util.UUID;
 
 /**
@@ -38,9 +42,17 @@ import java.util.UUID;
 @Configuration
 public class AuthorizationServerConfig {
 
+    private final NeuroGenProperties props;
+
+    public AuthorizationServerConfig(NeuroGenProperties props) {
+        this.props = props;
+    }
+
     @Bean
     public JWKSource<SecurityContext> jwkSource() {
-        RSAKey rsaKey = generateRsa();
+        RSAKey rsaKey = (props.getJwtPrivateKey() != null && !props.getJwtPrivateKey().isBlank())
+                ? loadRsaFromConfig()
+                : generateRsa();
         JWKSet jwkSet = new JWKSet(rsaKey);
         return new ImmutableJWKSet<>(jwkSet);
     }
@@ -71,6 +83,22 @@ public class AuthorizationServerConfig {
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
                 .build();
         return new InMemoryRegisteredClientRepository(web);
+    }
+
+    private RSAKey loadRsaFromConfig() {
+        try {
+            KeyFactory kf = KeyFactory.getInstance("RSA");
+            byte[] privBytes = Base64.getDecoder().decode(props.getJwtPrivateKey());
+            byte[] pubBytes = Base64.getDecoder().decode(props.getJwtPublicKey());
+            RSAPrivateKey privateKey = (RSAPrivateKey) kf.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
+            RSAPublicKey publicKey = (RSAPublicKey) kf.generatePublic(new X509EncodedKeySpec(pubBytes));
+            return new RSAKey.Builder(publicKey)
+                    .privateKey(privateKey)
+                    .keyIDFromThumbprint()
+                    .build();
+        } catch (Exception ex) {
+            throw new IllegalStateException("Falha ao carregar par de chaves RSA das propriedades", ex);
+        }
     }
 
     private static RSAKey generateRsa() {
