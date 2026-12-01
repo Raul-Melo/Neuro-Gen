@@ -66,6 +66,11 @@ public class EventRepositoryAdapter implements EventRepository {
     }
 
     @Override
+    public List<Event> findByOwner(UserId owner) {
+        return eventJpa.findByOwnerId(owner.value()).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public void delete(EventId id) {
         reminderJpa.deleteByEventId(id.value());
         eventJpa.deleteById(id.value());
