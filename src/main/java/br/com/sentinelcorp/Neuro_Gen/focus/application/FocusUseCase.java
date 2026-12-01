@@ -3,6 +3,7 @@ package br.com.sentinelcorp.Neuro_Gen.focus.application;
 import br.com.sentinelcorp.Neuro_Gen.focus.domain.exception.SessionAlreadyActiveException;
 import br.com.sentinelcorp.Neuro_Gen.focus.domain.model.FocusSession;
 import br.com.sentinelcorp.Neuro_Gen.focus.domain.model.FocusSessionId;
+import br.com.sentinelcorp.Neuro_Gen.focus.domain.model.SessionStatus;
 import br.com.sentinelcorp.Neuro_Gen.focus.domain.port.FocusSessionRepository;
 import br.com.sentinelcorp.Neuro_Gen.shared.application.DomainEventPublisher;
 import br.com.sentinelcorp.Neuro_Gen.shared.domain.exception.ForbiddenAccessException;
@@ -91,6 +92,18 @@ public class FocusUseCase {
     public List<FocusSessionResult> history(String userId, Instant from, Instant to) {
         return sessions.findByUserIdAndPeriod(UserId.of(userId), from, to)
                 .stream().map(FocusSessionResult::from).toList();
+    }
+
+    /** Tempo de foco efetivo no período, somando apenas sessões concluídas (RF-04.7). */
+    @Transactional(readOnly = true)
+    public FocusMetricsResult metrics(String userId, Instant from, Instant to) {
+        List<FocusSession> completed = sessions.findByUserIdAndPeriod(UserId.of(userId), from, to)
+                .stream().filter(s -> s.status() == SessionStatus.COMPLETED).toList();
+        long totalMinutes = completed.stream()
+                .mapToLong(s -> s.effectiveTime().toMinutes()).sum();
+        long count = completed.size();
+        long avg = count == 0 ? 0 : totalMinutes / count;
+        return new FocusMetricsResult(from.toString(), to.toString(), count, totalMinutes, avg);
     }
 
     private FocusSession load(String sessionId, String userId) {
