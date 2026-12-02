@@ -1,6 +1,7 @@
 package br.com.sentinelcorp.Neuro_Gen.focus.api;
 
 import br.com.sentinelcorp.Neuro_Gen.focus.api.dto.StartFocusRequest;
+import br.com.sentinelcorp.Neuro_Gen.focus.application.FocusMetricsResult;
 import br.com.sentinelcorp.Neuro_Gen.focus.application.FocusSessionResult;
 import br.com.sentinelcorp.Neuro_Gen.focus.application.FocusUseCase;
 import br.com.sentinelcorp.Neuro_Gen.shared.security.CurrentUser;
@@ -175,5 +176,21 @@ public class FocusController {
             @Parameter(description = "Fim do período (ISO-8601)", required = true)
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return focus.history(CurrentUser.requireId().asString(), from, to);
+    }
+
+    @GetMapping("/metrics")
+    @Operation(summary = "Tempo de foco efetivo por período (RF-04.7)",
+               description = "Soma o tempo efetivo das sessões CONCLUÍDAS no período `from`–`to` (ISO-8601).")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Métrica de foco efetivo"),
+        @ApiResponse(responseCode = "400", description = "Formato de data/hora inválido"),
+        @ApiResponse(responseCode = "401", description = "Token JWT ausente ou expirado")
+    })
+    public FocusMetricsResult metrics(
+            @Parameter(description = "Início do período (ISO-8601)", required = true)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @Parameter(description = "Fim do período (ISO-8601)", required = true)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return focus.metrics(CurrentUser.requireId().asString(), from, to);
     }
 }

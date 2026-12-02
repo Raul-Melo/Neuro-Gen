@@ -14,6 +14,8 @@ public class NeuroGenProperties {
     private final EmailVerification emailVerification = new EmailVerification();
     private final PasswordReset passwordReset = new PasswordReset();
     private String sensitiveDataKey;
+    private String jwtPrivateKey;
+    private String jwtPublicKey;
 
     public Jwt getJwt() { return jwt; }
     public Invite getInvite() { return invite; }
@@ -21,6 +23,10 @@ public class NeuroGenProperties {
     public PasswordReset getPasswordReset() { return passwordReset; }
     public String getSensitiveDataKey() { return sensitiveDataKey; }
     public void setSensitiveDataKey(String sensitiveDataKey) { this.sensitiveDataKey = sensitiveDataKey; }
+    public String getJwtPrivateKey() { return jwtPrivateKey; }
+    public void setJwtPrivateKey(String jwtPrivateKey) { this.jwtPrivateKey = jwtPrivateKey; }
+    public String getJwtPublicKey() { return jwtPublicKey; }
+    public void setJwtPublicKey(String jwtPublicKey) { this.jwtPublicKey = jwtPublicKey; }
 
     public static class Jwt {
         private String issuer = "https://neuro-gen.sentinelcorp.com.br";

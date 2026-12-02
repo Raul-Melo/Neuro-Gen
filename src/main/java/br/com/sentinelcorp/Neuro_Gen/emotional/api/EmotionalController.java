@@ -114,6 +114,23 @@ public class EmotionalController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping(value = "/checkins/export", produces = "text/csv")
+    @Operation(summary = "Exporta o histórico de check-ins em CSV (RF-05.8)",
+               description = "Formato aberto para portabilidade e uso com terapeuta (RNF-INTEROP.2). "
+                           + "Exporta apenas os dados do próprio usuário autenticado.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Arquivo CSV dos check-ins do período"),
+        @ApiResponse(responseCode = "401", description = "Token JWT ausente ou expirado")
+    })
+    public ResponseEntity<String> exportCheckIns(
+            @Parameter(description = "Número de dias retroativos (padrão: 90)")
+            @RequestParam(defaultValue = "90") int periodDays) {
+        String csv = emotional.exportCheckInsCsv(CurrentUser.requireId().asString(), periodDays);
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"neurogen-checkins.csv\"")
+                .body(csv);
+    }
+
     // ── Diário ────────────────────────────────────────────────────────────────
 
     @PostMapping("/journal")

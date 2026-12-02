@@ -38,3 +38,7 @@ CLAUDE.md
 ### Secrets — nunca commitar ###
 .env
 *.env.local
+src/main/resources/application-dev.yml
+
+### Artefatos — não versionar ###
+src.zip

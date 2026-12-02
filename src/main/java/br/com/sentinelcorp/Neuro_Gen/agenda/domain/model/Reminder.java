@@ -52,6 +52,10 @@ public class Reminder {
             this.nextFireAt = Instant.now().plusSeconds(repeatIntervalMinutes * 60L);
         } else if (persistent) {
             this.status = ReminderStatus.UNCONFIRMED_LIMIT_REACHED;
+            this.nextFireAt = null;
+        } else {
+            // Lembrete simples (não-nudge): dispara uma vez e sai da fila de varredura.
+            this.nextFireAt = null;
         }
     }
 

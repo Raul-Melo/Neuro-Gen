@@ -59,6 +59,10 @@ public class RegistrationUseCase {
         }
 
         Cpf cpf = Cpf.of(cmd.cpf());
+
+        if (users.existsByCpf(cpf)) {
+            throw new AccountAlreadyExistsException("CPF já cadastrado");
+        }
         Password hash = passwordHasher.hash(cmd.rawPassword());
         User user = User.register(email, hash, role, cpf, cmd.birthDate());
         User saved = users.save(user);

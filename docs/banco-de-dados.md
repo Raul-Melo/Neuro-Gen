@@ -113,7 +113,7 @@ Aplicação Spring Boot
      │
      ├── CoreDataSource (HikariCP, pool=10)
      │       ├── schemas: ng_identity, ng_core, ng_sensitive, ng_audit
-     │       ├── Flyway: classpath:db/migration (V1→V5)
+     │       ├── Flyway: classpath:db/migration (V1→V7)
      │       └── JPA: identity, link, agenda, focus, emotional, shared/audit
      │
      └── VaultDataSource (HikariCP, pool=5)
@@ -154,7 +154,9 @@ src/main/resources/
 │   │   ├── V2__schema_core.sql
 │   │   ├── V3__schema_sensitive.sql
 │   │   ├── V4__indexes.sql
-│   │   └── V5__schema_audit.sql
+│   │   ├── V5__schema_audit.sql
+│   │   ├── V6__add_cpf_birthdate_totp_confirmed.sql
+│   │   └── V7__notification_center.sql
 │   └── vault/
 │       └── migration/          ← migrations do Vault (Flyway separado)
 │           └── V1__schema_vault.sql
@@ -708,9 +710,17 @@ CREATE TABLE ng_core.ng_notification_logs (
     delivered_at   TIMESTAMPTZ,
     confirmed_at   TIMESTAMPTZ,
     failure_reason VARCHAR(255),
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- V7: denormalização para a central in-app e origem da confirmação (RF-03.4/03.7)
+    title            VARCHAR(200),
+    confirmed_origin VARCHAR(120)
 );
 ```
+
+> **V7 (`V7__notification_center.sql`)** adiciona as colunas `title`/`confirmed_origin`, índices da
+> central in-app (`user_id, created_at DESC`) e do motor de disparo (`status, next_fire_at` parcial),
+> e o índice único `(user_id, channel_type)` em `ng_notification_channels`. O módulo `notification`
+> (motor `@Scheduled`) consome estas tabelas — ver [api-notifications.md](integracao/api-notifications.md).
 
 ---
 

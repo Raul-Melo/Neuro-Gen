@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface EventJpaRepository extends JpaRepository<EventEntity, UUID> {
 
     List<EventEntity> findByOwnerIdAndStartAtBetween(UUID ownerId, Instant from, Instant to);
+
+    List<EventEntity> findByOwnerId(UUID ownerId);
 }

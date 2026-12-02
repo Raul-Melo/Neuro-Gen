@@ -12,6 +12,7 @@ Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 |--------|------|-----------|
 | POST | `/focus/sessions` | Inicia sessão de foco |
 | GET | `/focus/sessions` | Histórico por período |
+| GET | `/focus/metrics` | Tempo de foco efetivo por período (RF-04.7) |
 | GET | `/focus/sessions/current` | Sessão em andamento |
 | GET | `/focus/sessions/{id}` | Busca sessão por ID |
 | DELETE | `/focus/sessions/{id}` | Remove sessão do histórico |
@@ -220,4 +221,24 @@ curl -s http://localhost:8080/api/v1/focus/sessions/$SESSION_ID \
 # 6. Remover do histórico
 curl -s -X DELETE http://localhost:8080/api/v1/focus/sessions/$SESSION_ID \
   -H "Authorization: Bearer $TOKEN" -w "\nHTTP %{http_code}"
+```
+
+---
+
+## GET /focus/metrics
+
+Métrica de **tempo de foco efetivo** no período (RF-04.7). Soma apenas sessões `COMPLETED`.
+
+```bash
+curl "http://localhost:8080/api/v1/focus/metrics?from=2026-12-01T00:00:00Z&to=2026-12-31T23:59:59Z" \n  -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+  "from": "2026-12-01T00:00:00Z",
+  "to": "2026-12-31T23:59:59Z",
+  "completedSessions": 12,
+  "effectiveFocusMinutes": 320,
+  "averageSessionMinutes": 26
+}
 ```

@@ -1,5 +1,6 @@
 package br.com.sentinelcorp.Neuro_Gen.identity.domain.port;
 
+import br.com.sentinelcorp.Neuro_Gen.identity.domain.model.Cpf;
 import br.com.sentinelcorp.Neuro_Gen.identity.domain.model.User;
 import br.com.sentinelcorp.Neuro_Gen.shared.domain.model.Email;
 import br.com.sentinelcorp.Neuro_Gen.shared.domain.model.UserId;
@@ -16,6 +17,8 @@ public interface UserRepository {
     Optional<User> findByEmail(Email email);
 
     boolean existsByEmail(Email email);
+
+    boolean existsByCpf(Cpf cpf);
 
     void deleteById(UserId id);
 }

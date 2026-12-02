@@ -16,5 +16,7 @@ public interface EventRepository {
 
     List<Event> findByOwnerAndPeriod(UserId owner, Instant from, Instant to);
 
+    List<Event> findByOwner(UserId owner);
+
     void delete(EventId id);
 }

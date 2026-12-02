@@ -340,3 +340,24 @@ curl -s "http://localhost:8080/api/v1/emotional/trend" \
 curl -s -X DELETE http://localhost:8080/api/v1/emotional/checkins/$CHECKIN_ID \
   -H "Authorization: Bearer $TOKEN" -w "\nHTTP %{http_code}"
 ```
+
+---
+
+## GET /emotional/checkins/export
+
+Exporta o histórico de check-ins do próprio usuário em **CSV** (RF-05.8, RNF-INTEROP.2), para
+portabilidade e uso com terapeuta. Formato aberto; exporta apenas dados do próprio titular.
+
+**Query params:** `periodDays` (opcional, padrão `90`)
+
+```bash
+curl "http://localhost:8080/api/v1/emotional/checkins/export?periodDays=90" \
+  -H "Authorization: Bearer $TOKEN" -o neurogen-checkins.csv
+```
+
+Resposta `200` com `Content-Type: text/csv` e cabeçalho:
+
+```csv
+data,hora,humor,energia,nivel,notas
+2026-12-01,08:30,4,3,CALM,"dia tranquilo"
+```
