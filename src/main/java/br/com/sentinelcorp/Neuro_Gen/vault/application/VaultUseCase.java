@@ -1,5 +1,6 @@
 package br.com.sentinelcorp.Neuro_Gen.vault.application;
 
+import br.com.sentinelcorp.Neuro_Gen.shared.domain.exception.ValidationException;
 import br.com.sentinelcorp.Neuro_Gen.shared.domain.model.UserId;
 import br.com.sentinelcorp.Neuro_Gen.shared.security.Tokens;
 import br.com.sentinelcorp.Neuro_Gen.vault.application.command.VaultCommands.CreateVaultEntryCommand;
@@ -27,7 +28,10 @@ import br.com.sentinelcorp.Neuro_Gen.vault.domain.port.VaultSessionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Use case do Cofre zero-knowledge (EPIC-08). O servidor manipula apenas ciphertext. Toda operação
@@ -92,7 +96,7 @@ public class VaultUseCase {
         UserId userId = requireSession(vaultSessionToken);
         VaultEntry entry = VaultEntry.create(userId, cmd.label(),
                 EncryptedPayload.fromBase64Json(cmd.encryptedPayloadBase64Json()),
-                VaultEntryType.valueOf(cmd.entryType()));
+                parseEntryType(cmd.entryType()));
         entries.save(entry);
         audit.log(userId, "ENTRY_CREATE", null, null, true, null);
         return VaultEntryResult.from(entry);
@@ -135,6 +139,20 @@ public class VaultUseCase {
 
     private UserId requireSession(String vaultSessionToken) {
         return sessions.validate(vaultSessionToken);
+    }
+
+    /** Converte o tipo informado em {@link VaultEntryType}; valor inválido vira 400 (não 500). */
+    private static VaultEntryType parseEntryType(String entryType) {
+        if (entryType == null || entryType.isBlank()) {
+            throw new ValidationException(Map.of("entryType", "é obrigatório"));
+        }
+        try {
+            return VaultEntryType.valueOf(entryType.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ValidationException(Map.of("entryType",
+                    "tipo inválido: " + entryType + ". Valores aceitos: "
+                            + Arrays.toString(VaultEntryType.values())));
+        }
     }
 
     private VaultEntry loadOwned(String entryId, UserId userId) {
