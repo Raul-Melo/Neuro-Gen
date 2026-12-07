@@ -9,7 +9,9 @@ server:
   port: ${PORT:8080}
   # O TLS termina no proxy da plataforma. Respeitar X-Forwarded-* faz o Swagger e demais URLs
   # geradas usarem https:// (sem isso o "Try it out" do Swagger quebra por mixed content).
-  forward-headers-strategy: framework
+  # 'native' usa RemoteIpValve do Tomcat (percorre XFF da direita para a esquerda, para no primeiro
+  # hop não confiável) — mais seguro que 'framework' para o rate limiter não aceitar IPs forjados.
+  forward-headers-strategy: native
   shutdown: graceful
 
 spring:
@@ -22,6 +24,9 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 20000
+      idle-timeout: 300000
 
 # Datasource isolado do Vault (ADR-005). Por padrão usa o mesmo servidor PostgreSQL (isolamento
 # lógico pelo schema ng_vault); para isolamento físico, defina VAULT_DB_URL/USERNAME/PASSWORD
@@ -32,15 +37,50 @@ vault:
     username: ${VAULT_DB_USERNAME:${DB_USERNAME}}
     password: ${VAULT_DB_PASSWORD:${DB_PASSWORD}}
     hikari:
-      maximum-pool-size: ${VAULT_DB_POOL_SIZE:3}
+      maximum-pool-size: ${VAULT_DB_POOL_SIZE:2}
+      minimum-idle: 1
+      connection-timeout: 20000
+      idle-timeout: 300000
 
 neurogen:
+  cors:
+    # Origens do frontend separadas por vírgula (ex.: https://app.vercel.app).
+    # Sem wildcard em produção (RNF-SEC). Preencha NEUROGEN_CORS_ALLOWED_ORIGINS no Render.
+    allowed-origins: ${NEUROGEN_CORS_ALLOWED_ORIGINS}
   security:
     # Chave AES-256 dos dados sensíveis (Base64 ou hex de 32 bytes). Sem valor padrão de propósito:
     # se a variável faltar, a aplicação não sobe (falha rápida em vez de cifrar com chave fraca).
     sensitive-data-key: ${SENSITIVE_DATA_KEY}
+    # Par RSA para assinar JWTs. Obrigatório em produção: sem elas a aplicação não sobe (fail-fast).
+    # Gere com: openssl genrsa 2048 | openssl pkcs8 -topk8 -nocrypt | base64 -w0
+    # e:         openssl rsa -pubout | base64 -w0
+    # (ver docs/deploy/README.md — seção "Gerar chaves JWT")
+    jwt-private-key: ${JWT_PRIVATE_KEY}
+    jwt-public-key: ${JWT_PUBLIC_KEY}
+
+# Swagger UI desabilitado em produção (evita exposição de contratos internos).
+# A documentação JSON /v3/api-docs continua disponível para clientes que precisarem.
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+# Actuator: apenas health exposto (liveness/readiness para o Render); demais endpoints desligados.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
 
 logging:
   level:
     root: INFO
     org.springframework.security: WARN
+    # Suprime logs de SQL e detalhes de hibernate em produção.
+    org.hibernate.SQL: WARN
