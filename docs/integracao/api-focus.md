@@ -1,6 +1,9 @@
 # API — Focus (Sessões de Foco)
 
-Base URL: `/api/v1/focus`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1/focus` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1/focus` |
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 

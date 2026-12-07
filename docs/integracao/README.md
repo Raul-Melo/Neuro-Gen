@@ -1,21 +1,64 @@
 # Neuro-Gen — Manual de Integração e Operação
 
-> **Versão:** v2  |  **Stack:** Spring Boot 3.3.5 · Java 21 · PostgreSQL 16
+> **Versão:** v3  |  **Stack:** Spring Boot 3.3.5 · Java 21 · PostgreSQL 16
+>
+> **Backend em produção:** `https://neuro-gen-api-9m0v.onrender.com`  
+> **Health:** `https://neuro-gen-api-9m0v.onrender.com/actuator/health`
 
 ---
 
 ## Sumário
 
-1. [Pré-requisitos](#pré-requisitos)
-2. [Iniciar com Docker (modo dev)](#iniciar-com-docker-modo-dev)
-3. [Iniciar com Docker (modo completo)](#iniciar-com-docker-modo-completo)
-4. [Iniciar localmente (sem Docker)](#iniciar-localmente-sem-docker)
-5. [Executar os testes](#executar-os-testes)
-6. [Variáveis de ambiente](#variáveis-de-ambiente)
-7. [CORS — integração com frontend](#cors--integração-com-frontend)
-8. [Endpoints por módulo](#endpoints-por-módulo)
-9. [Fluxo de autenticação](#fluxo-de-autenticação)
-10. [Auditoria](#auditoria)
+1. [URLs de produção e frontend](#urls-de-produção-e-frontend)
+2. [Pré-requisitos](#pré-requisitos)
+3. [Iniciar com Docker (modo dev)](#iniciar-com-docker-modo-dev)
+4. [Iniciar com Docker (modo completo)](#iniciar-com-docker-modo-completo)
+5. [Iniciar localmente (sem Docker)](#iniciar-localmente-sem-docker)
+6. [Executar os testes](#executar-os-testes)
+7. [Variáveis de ambiente](#variáveis-de-ambiente)
+8. [CORS — integração com frontend](#cors--integração-com-frontend)
+9. [Endpoints por módulo](#endpoints-por-módulo)
+10. [Fluxo de autenticação](#fluxo-de-autenticação)
+11. [Auditoria](#auditoria)
+
+---
+
+## URLs de produção e frontend
+
+| Ambiente | URL |
+|----------|-----|
+| **Backend (Render)** | `https://neuro-gen-api-9m0v.onrender.com` |
+| **Health check** | `https://neuro-gen-api-9m0v.onrender.com/actuator/health` |
+| **JWKS (OAuth2)** | `https://neuro-gen-api-9m0v.onrender.com/oauth2/jwks` |
+| **Swagger UI** | Desabilitado em produção (retorna 404) |
+| **Frontend (Vercel)** | a definir — configure após o deploy na Vercel |
+
+> **Cold start:** o plano gratuito do Render hiberna após 15 min sem tráfego. A primeira requisição pode levar até 60 s. Acesse o health check antes de demonstrar.
+
+### Configurar o frontend na Vercel
+
+1. No projeto frontend, adicione a variável de ambiente:
+   ```
+   VITE_API_URL=https://neuro-gen-api-9m0v.onrender.com
+   ```
+   (ou `NEXT_PUBLIC_API_URL` se usar Next.js)
+
+2. No painel do Render, atualize `NEUROGEN_CORS_ALLOWED_ORIGINS` com a URL atribuída pela Vercel:
+   ```
+   https://<seu-projeto>.vercel.app
+   ```
+   Múltiplos domínios: separar por vírgula sem espaços.
+
+3. O Render reinicia automaticamente após salvar a variável — aguarde ~30 s.
+
+### Verificar o CORS
+
+```bash
+curl -I -X OPTIONS https://neuro-gen-api-9m0v.onrender.com/api/v1/auth/login \
+  -H "Origin: https://<seu-projeto>.vercel.app" \
+  -H "Access-Control-Request-Method: POST"
+# Esperado: Access-Control-Allow-Origin: https://<seu-projeto>.vercel.app
+```
 
 ---
 
@@ -117,7 +160,7 @@ Requer PostgreSQL 16 rodando localmente com as credenciais do `application.yml` 
 .\mvnw test
 ```
 
-Resultado esperado: **119 testes, 0 falhas, 0 erros** em 25 classes de teste.
+Resultado esperado: **125 testes, 0 falhas, 0 erros** em 28 classes de teste.
 
 ### Por classe
 
@@ -163,8 +206,11 @@ Resultado esperado: **119 testes, 0 falhas, 0 erros** em 25 classes de teste.
 | `FocusMetricsTest` | Aplicação — focus | 2 |
 | `EmotionalExportTest` | Aplicação — emotional | 3 |
 | `RateLimiterTest` | Segurança — shared | 4 |
+| `AuthorizationServerConfigTest` | Config — shared | 3 |
+| `SecurityConfigCorsTest` | Config — shared | 2 |
+| `DevControllerProfileTest` | API — identity | 1 |
 | `NeuroGenIntegrationTest` | Integração (Testcontainers) | 2 |
-| **Total** | | **119** |
+| **Total** | | **125** |
 
 > **Teste de integração:** o `NeuroGenIntegrationTest` usa **Testcontainers** — sobe um PostgreSQL 16 real, aplica todas as migrations Flyway e valida que contas `APOIO` recebem 403 no Cofre e a tentativa é registrada na auditoria. Requer Docker rodando.
 
@@ -199,31 +245,36 @@ Clique em **Authorize** (canto superior direito) e informe o access token no for
 | `DB_NAME` | `neurogen` | Nome do banco |
 | `DB_USERNAME` | `neurogen` | Usuário do banco |
 | `DB_PASSWORD` | `secret` | Senha do banco |
-| `DB_POOL_SIZE` | `10` | Tamanho do pool Hikari core |
+| `DB_POOL_SIZE` | `5` (prod) / `10` (dev) | Tamanho do pool Hikari core |
 | `VAULT_DB_URL` | _(mesmo banco)_ | URL do banco do Vault (isolamento físico em prod) |
 | `VAULT_DB_USERNAME` | _(mesmo usuário)_ | Usuário Vault |
 | `VAULT_DB_PASSWORD` | _(mesma senha)_ | Senha Vault |
-| `VAULT_DB_POOL_SIZE` | `5` | Tamanho pool Vault |
-| `SENSITIVE_DATA_KEY` | _(somente dev)_ | Chave AES-256 hex 64 chars — **OBRIGATÓRIA em prod** |
-| `JWT_PRIVATE_KEY` | _(em `application-dev.yml`)_ | Chave RSA privada PKCS8 Base64 — **OBRIGATÓRIA em prod** |
-| `JWT_PUBLIC_KEY` | _(em `application-dev.yml`)_ | Chave RSA pública X.509 Base64 — **OBRIGATÓRIA em prod** |
-| `PORT` | `8080` | Porta HTTP (Render/Railway injetam automaticamente) |
+| `VAULT_DB_POOL_SIZE` | `2` (prod) / `5` (dev) | Tamanho pool Vault |
+| `SENSITIVE_DATA_KEY` | _(somente dev)_ | Chave AES-256 hex 64 chars — **OBRIGATÓRIA em prod** (gerado pelo Render via `generateValue`) |
+| `JWT_PRIVATE_KEY` | _(em `application-dev.yml`)_ | Chave RSA privada PKCS8 Base64 — **OBRIGATÓRIA em prod** (preencher no painel do Render) |
+| `JWT_PUBLIC_KEY` | _(em `application-dev.yml`)_ | Chave RSA pública X.509 Base64 — **OBRIGATÓRIA em prod** (preencher no painel do Render) |
+| `NEUROGEN_CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Origens do frontend (CSV). **OBRIGATÓRIA em prod** — preencher com a URL da Vercel |
+| `PORT` | `8080` | Porta HTTP (Render injeta automaticamente) |
 
 ---
 
 ## CORS — integração com frontend
 
-O backend tem CORS configurado para frontends locais. As origens permitidas em desenvolvimento são:
+| Ambiente | Como configurar |
+|----------|----------------|
+| **Dev local** | `application.yml` → `neurogen.cors.allowed-origins` (lista YAML) |
+| **Produção (Render)** | Variável `NEUROGEN_CORS_ALLOWED_ORIGINS` no painel do Render (CSV, sem espaços) |
 
+Origens permitidas em desenvolvimento (padrão):
 ```
-http://localhost:3000   # Next.js / Create React App / frontend Docker
+http://localhost:3000   # Next.js / Create React App
 http://localhost:5173   # Vite
 ```
 
 Headers permitidos nas requisições: `Authorization`, `Content-Type`, `X-Requested-With`, `X-Vault-Session`.  
 Headers expostos nas respostas: `Authorization`, `X-Vault-Session`.
 
-Para adicionar outras origens, edite `application.yml`:
+Para adicionar origens em dev, edite `application.yml`:
 
 ```yaml
 neurogen:
@@ -231,10 +282,15 @@ neurogen:
     allowed-origins:
       - http://localhost:3000
       - http://localhost:5173
-      - https://seu-dominio.com
+      - https://preview.vercel.app
 ```
 
-Em produção, defina a variável de ambiente `NEUROGEN_CORS_ALLOWED_ORIGINS` com as origens separadas por vírgula, ou sobrescreva via `application-prod.yml`.
+Em produção, `NEUROGEN_CORS_ALLOWED_ORIGINS` aceita CSV de origens. Exemplo com frontend na Vercel:
+```
+NEUROGEN_CORS_ALLOWED_ORIGINS=https://neuro-gen-app.vercel.app
+```
+
+> **Sem wildcard em prod:** a ausência da variável impede a aplicação de subir (fail-fast). Sempre preencha com a URL exata da Vercel, incluindo `https://`.
 
 > **Frontend via Docker (nginx proxy):** quando o frontend roda em container Docker e usa nginx como proxy reverso para o backend, as requisições partem de dentro do container. Use `host.docker.internal` (macOS/Windows Docker Desktop) ou o IP de gateway como destino do proxy (`192.168.65.254` no Docker Desktop padrão). `localhost` dentro do container aponta para o próprio container, não para o host.
 
@@ -246,7 +302,7 @@ Em produção, defina a variável de ambiente `NEUROGEN_CORS_ALLOWED_ORIGINS` co
 
 | Módulo | Base URL | Autenticação | Referência |
 |--------|----------|--------------|------------|
-| Utilitários Dev | `/api/v1/dev` | Pública | [api-identity.md](api-identity.md) |
+| Utilitários Dev | `/api/v1/dev` | Pública **apenas em perfil `dev`** — retorna 401/404 em prod | [api-identity.md](api-identity.md) |
 | Autenticação | `/api/v1/auth` | Pública (exceto logout) | [api-identity.md](api-identity.md) |
 | Perfil + 2FA | `/api/v1/users` | JWT Bearer | [api-identity.md](api-identity.md) |
 | Vínculo Titular/Apoio | `/api/v1/links` | JWT Bearer | [api-link.md](api-link.md) |
@@ -288,7 +344,7 @@ POST /api/v1/auth/verify-email  →  ativa conta (status: ACTIVE)
 POST /api/v1/auth/login         →  retorna { accessToken, refreshToken, expiresIn }
 ```
 
-> Em desenvolvimento, obtenha o token de verificação via `GET /api/v1/dev/verification-token?email=<email>` — sem precisar verificar o console.
+> **Dev local:** obtenha o token de verificação via `GET /api/v1/dev/verification-token?email=<email>` — sem precisar verificar o console. **Em produção esse endpoint não existe** (`@Profile("dev")`) — o token aparece nos logs do Render (linha `[DEV] Verificação de e-mail`).
 
 > Contas com status `PENDING_VERIFICATION` conseguem fazer login — a verificação de e-mail não é pré-requisito obrigatório para autenticação.
 
@@ -321,24 +377,30 @@ Authorization: Bearer <accessToken>
 
 ---
 
-## Chave JWT e reinicios (dev)
+## Chave JWT
 
-Em desenvolvimento, a chave RSA que assina os JWTs fica em `src/main/resources/application-dev.yml` (arquivo **não commitado** — listado no `.gitignore`). Isso garante que tokens permanecem válidos entre reinicios do DevTools.
+### Em produção (Render)
 
-Se `application-dev.yml` não existir (clone limpo, CI, novo desenvolvedor), o backend gera uma chave efêmera por sessão. Nesse caso, tokens são invalidados a cada restart — **os usuários precisam fazer login novamente após qualquer reinício**.
+As variáveis `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY` são **obrigatórias** em prod. A ausência causa `IllegalStateException` na inicialização (fail-fast). Elas são preenchidas manualmente no painel do Render (`sync: false`).
 
-Para gerar um novo par de chaves RSA para dev:
+Para gerar o par:
 
 ```powershell
-# PowerShell (.NET)
+# PowerShell (.NET) — Windows
 $rsa = [System.Security.Cryptography.RSA]::Create(2048)
 $priv = [Convert]::ToBase64String($rsa.ExportPkcs8PrivateKey())
 $pub  = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo())
-Write-Output "jwt-private-key: `"$priv`""
-Write-Output "jwt-public-key:  `"$pub`""
+"JWT_PRIVATE_KEY=$priv" | Out-File jwt-keys.txt -Encoding utf8
+"JWT_PUBLIC_KEY=$pub"   | Add-Content jwt-keys.txt -Encoding utf8
+$rsa.Dispose()
+# jwt-keys.txt está no .gitignore — apague após configurar no Render
 ```
 
-Cole os valores em `src/main/resources/application-dev.yml`:
+> **Nunca rotacione as chaves com sessões ativas** — tokens existentes tornam-se inválidos e todos os usuários precisarão fazer login novamente.
+
+### Em desenvolvimento (local)
+
+Sem `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY`, o backend gera um par efêmero por sessão — tokens invalidados a cada restart. Para evitar isso, crie `src/main/resources/application-dev.yml` (arquivo no `.gitignore`):
 
 ```yaml
 neurogen:
@@ -346,8 +408,6 @@ neurogen:
     jwt-private-key: "<base64-pkcs8>"
     jwt-public-key: "<base64-x509>"
 ```
-
-Em produção, forneça via variáveis de ambiente `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY`.
 
 ---
 

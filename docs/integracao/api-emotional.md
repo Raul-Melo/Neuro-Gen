@@ -1,6 +1,9 @@
 # API — Emotional (Regulação Emocional)
 
-Base URL: `/api/v1/emotional`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1/emotional` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1/emotional` |
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 

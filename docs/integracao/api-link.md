@@ -1,6 +1,9 @@
 # API — Link (Vínculo Titular/Apoio)
 
-Base URL: `/api/v1/links`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1/links` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1/links` |
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 

@@ -1,8 +1,11 @@
 # API — Agenda (Eventos e Tarefas)
 
-Base URLs:
-- Eventos: `/api/v1/events`
-- Tarefas: `/api/v1/tasks`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1` |
+
+Paths: Eventos → `/api/v1/events` · Tarefas → `/api/v1/tasks`
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 

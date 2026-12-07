@@ -39,6 +39,7 @@ CLAUDE.md
 .env
 *.env.local
 src/main/resources/application-dev.yml
+jwt-keys.txt
 
 ### Artefatos — não versionar ###
 src.zip

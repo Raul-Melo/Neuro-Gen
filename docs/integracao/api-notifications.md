@@ -1,6 +1,9 @@
 # API — Notifications (Central e Canais) — EPIC-03
 
-Base URL: `/api/v1/notifications`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080/api/v1/notifications` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1/notifications` |
 
 Todos os endpoints exigem `Authorization: Bearer <accessToken>`.
 

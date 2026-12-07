@@ -1,6 +1,9 @@
 # API — Identity (Autenticação e Perfil)
 
-Base URL: `http://localhost:8080/api/v1`
+| Ambiente | Base URL |
+|----------|----------|
+| Dev local | `http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1` |
+| Produção | `https://neuro-gen-api-9m0v.onrender.com/api/v1` |
 
 > **Primeiro uso:** o banco inicia vazio. Chame `POST /auth/register` antes de tentar login.
 
@@ -10,7 +13,7 @@ Base URL: `http://localhost:8080/api/v1`
 
 | Método | Path | Auth | Descrição |
 |--------|------|------|-----------|
-| GET | `/dev/verification-token?email=` | Pública | Retorna token de verificação de e-mail |
+| GET | `/dev/verification-token?email=` | Pública **— dev local apenas** (não existe em prod) | Retorna token de verificação de e-mail |
 | POST | `/auth/register` | Pública | Cria conta |
 | POST | `/auth/verify-email` | Pública | Verifica e-mail |
 | POST | `/auth/login` | Pública | Autentica e retorna tokens |
@@ -28,6 +31,8 @@ Base URL: `http://localhost:8080/api/v1`
 ---
 
 ## GET /dev/verification-token
+
+> ⚠️ **Disponível apenas em perfil `dev` (local).** Em produção este endpoint não existe (`@Profile("dev")`). O token de verificação aparece nos logs do Render — procure pela linha `[DEV] Verificação de e-mail`.
 
 Retorna o token de verificação de e-mail para o endereço informado, sem depender de envio por e-mail.
 
@@ -47,7 +52,7 @@ Retorna o token de verificação de e-mail para o endereço informado, sem depen
 > Cada chamada reemite um novo token válido por 24h. Use esse token diretamente em `POST /auth/verify-email`.
 
 ```bash
-curl -s "http://localhost:8080/api/v1/dev/verification-token?email=titular@exemplo.com" | jq
+curl -s "http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/dev/verification-token?email=titular@exemplo.com" | jq
 ```
 
 ---
@@ -96,7 +101,7 @@ Cria uma nova conta. O e-mail fica em estado `PENDING_VERIFICATION` até a verif
 
 **curl**
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/register \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email":"titular@exemplo.com",
@@ -125,7 +130,7 @@ Verifica o e-mail com o token recebido.
 
 **curl**
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/verify-email \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/verify-email \
   -H "Content-Type: application/json" \
   -d '{"token":"<token>"}' | jq
 ```
@@ -175,12 +180,12 @@ O `accessToken` expira em **900 segundos (15 min)**. O `refreshToken` expira em 
 **curl**
 ```bash
 # Login simples
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"titular@exemplo.com","password":"MinhaS3nha!"}' | jq
 
 # Login com TOTP
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"titular@exemplo.com","password":"MinhaS3nha!","totpCode":"123456"}' | jq
 ```
@@ -202,7 +207,7 @@ Troca o refresh token por um novo par. O token antigo é **revogado** imediatame
 **401** — token expirado, revogado ou inválido
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/refresh \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refreshToken":"<refresh_token>"}' | jq
 ```
@@ -221,7 +226,7 @@ Revoga o refresh token. Requer `Authorization: Bearer <accessToken>`.
 **204 No Content**
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/logout \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/logout \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d '{"refreshToken":"<refresh_token>"}' -w "%{http_code}"
@@ -293,7 +298,7 @@ Retorna o perfil do usuário autenticado.
 
 ```bash
 export TOKEN="eyJraWQiOiI..."
-curl -s http://localhost:8080/api/v1/users/me \
+curl -s http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me \
   -H "Authorization: Bearer $TOKEN" | jq
 ```
 
@@ -324,7 +329,7 @@ Se o 2FA já estiver ativo (`totpEnabled: true`), retorna **422 TOTP_ALREADY_ENA
 **204 No Content** — segredo gerado e aguardando visualização
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/users/me/totp \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp \
   -H "Authorization: Bearer $TOKEN" -w "%{http_code}"
 ```
 
@@ -349,7 +354,7 @@ Retorna a URI `otpauth://` e o segredo base32 para configurar o autenticador. **
 
 **curl**
 ```bash
-curl -s http://localhost:8080/api/v1/users/me/totp/setup \
+curl -s http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp/setup \
   -H "Authorization: Bearer $TOKEN" | jq
 ```
 
@@ -372,7 +377,7 @@ Confirma o 2FA com o primeiro código gerado pelo autenticador. A partir daqui o
 **401** — código inválido ou expirado (janela de 30 s)
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/users/me/totp/confirm \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp/confirm \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"code":"123456"}' -w "%{http_code}"
@@ -395,7 +400,7 @@ Desativa o 2FA. Requer o código atual do autenticador.
 **401** — código inválido
 
 ```bash
-curl -s -X DELETE http://localhost:8080/api/v1/users/me/totp \
+curl -s -X DELETE http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"code":"123456"}' -w "%{http_code}"
@@ -407,7 +412,7 @@ curl -s -X DELETE http://localhost:8080/api/v1/users/me/totp \
 
 ```bash
 # 1. Registrar
-REGISTER=$(curl -s -X POST http://localhost:8080/api/v1/auth/register \
+REGISTER=$(curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email":"eu@exemplo.com",
@@ -419,38 +424,38 @@ REGISTER=$(curl -s -X POST http://localhost:8080/api/v1/auth/register \
 echo $REGISTER | jq .status
 
 # 2. Buscar token de verificação e verificar e-mail
-VERIFY_TOKEN=$(curl -s "http://localhost:8080/api/v1/dev/verification-token?email=eu@exemplo.com" | jq -r .verificationToken)
-curl -s -X POST http://localhost:8080/api/v1/auth/verify-email \
+VERIFY_TOKEN=$(curl -s "http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/dev/verification-token?email=eu@exemplo.com" | jq -r .verificationToken)
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/verify-email \
   -H "Content-Type: application/json" \
   -d "{\"token\":\"$VERIFY_TOKEN\"}" | jq .status
 
 # 3. Login
-LOGIN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+LOGIN=$(curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"eu@exemplo.com","password":"Senha@123"}')
 export ACCESS_TOKEN=$(echo $LOGIN | jq -r .accessToken)
 export REFRESH_TOKEN=$(echo $LOGIN | jq -r .refreshToken)
 
 # 4. Perfil
-curl -s http://localhost:8080/api/v1/users/me \
+curl -s http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me \
   -H "Authorization: Bearer $ACCESS_TOKEN" | jq
 
 # 5. Configurar 2FA
-curl -s -X POST http://localhost:8080/api/v1/users/me/totp \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp \
   -H "Authorization: Bearer $ACCESS_TOKEN" -w "\nHTTP %{http_code}\n"
 
-SETUP=$(curl -s http://localhost:8080/api/v1/users/me/totp/setup \
+SETUP=$(curl -s http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp/setup \
   -H "Authorization: Bearer $ACCESS_TOKEN")
 echo $SETUP | jq .otpauthUri
 # → escaneie o QR com o autenticador, depois:
 
-curl -s -X POST http://localhost:8080/api/v1/users/me/totp/confirm \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/users/me/totp/confirm \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"code":"<codigo-do-app>"}' -w "\nHTTP %{http_code}\n"
 
 # 6. Logout
-curl -s -X POST http://localhost:8080/api/v1/auth/logout \
+curl -s -X POST http://localhost:8080  # ou https://neuro-gen-api-9m0v.onrender.com em prod/api/v1/auth/logout \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}" -w "\nHTTP %{http_code}"
