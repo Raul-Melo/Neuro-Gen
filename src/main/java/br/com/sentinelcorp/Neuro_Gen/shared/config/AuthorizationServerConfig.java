@@ -98,8 +98,9 @@ public class AuthorizationServerConfig {
     private RSAKey loadRsaFromConfig() {
         try {
             KeyFactory kf = KeyFactory.getInstance("RSA");
-            byte[] privBytes = Base64.getDecoder().decode(props.getJwtPrivateKey());
-            byte[] pubBytes = Base64.getDecoder().decode(props.getJwtPublicKey());
+            // getMimeDecoder tolera newlines e espaços que podem surgir ao colar o valor no Render.
+            byte[] privBytes = Base64.getMimeDecoder().decode(props.getJwtPrivateKey());
+            byte[] pubBytes  = Base64.getMimeDecoder().decode(props.getJwtPublicKey());
             RSAPrivateKey privateKey = (RSAPrivateKey) kf.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
             RSAPublicKey publicKey = (RSAPublicKey) kf.generatePublic(new X509EncodedKeySpec(pubBytes));
             return new RSAKey.Builder(publicKey)
