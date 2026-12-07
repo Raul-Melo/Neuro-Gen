@@ -3,6 +3,7 @@ package br.com.sentinelcorp.Neuro_Gen.identity.api;
 import br.com.sentinelcorp.Neuro_Gen.identity.application.RegistrationUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +16,7 @@ import java.util.Map;
  * Endpoints auxiliares de desenvolvimento — NÃO devem ser expostos em produção.
  * Permitem que o frontend obtenha tokens transacionais sem depender de e-mail.
  */
+@Profile("dev")
 @RestController
 @RequestMapping("/api/v1/dev")
 @Tag(name = "Dev", description = "Utilitários de desenvolvimento (desabilitar em produção)")

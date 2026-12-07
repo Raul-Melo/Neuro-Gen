@@ -25,6 +25,8 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
+
+      # --- Datasource Core (injetado automaticamente pelo Render) ---
       - key: DB_HOST
         fromDatabase:
           name: neurogen-db
@@ -45,6 +47,46 @@ services:
         fromDatabase:
           name: neurogen-db
           property: password
-      # Chave AES-256 dos dados sensíveis: o Render gera um valor aleatório de 256 bits em Base64.
+
+      # --- Pools de conexão (Free tier: 512 MB RAM) ---
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: VAULT_DB_POOL_SIZE
+        value: "2"
+
+      # --- Chave AES-256 dos dados sensíveis ---
+      # AVISO: o Render gera este valor na primeira implantação.
+      # NÃO TROQUE depois de haver dados em produção — o conteúdo cifrado se tornará ilegível.
       - key: SENSITIVE_DATA_KEY
         generateValue: true
+
+      # --- Par RSA para assinar JWTs (obrigatório em prod; fail-fast sem estas vars) ---
+      # Preencha MANUALMENTE no painel do Render após criar o serviço (sync: false).
+      # Geração:
+      #   openssl genrsa 2048 | openssl pkcs8 -topk8 -nocrypt -out private.pem
+      #   openssl rsa -in private.pem -pubout -out public.pem
+      #   JWT_PRIVATE_KEY=$(grep -v -- "-----" private.pem | tr -d '\n')
+      #   JWT_PUBLIC_KEY=$(grep -v -- "-----" public.pem | tr -d '\n')
+      # Depois apague os arquivos .pem locais.
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false
+
+      # --- CORS: URL do frontend na Vercel ---
+      # Preencha MANUALMENTE no painel do Render com a URL da Vercel (sync: false).
+      # Exemplo: https://neuro-gen-app.vercel.app
+      # Múltiplas origens: separar por vírgula sem espaços.
+      - key: NEUROGEN_CORS_ALLOWED_ORIGINS
+        sync: false
+
+      # --- Vault isolado (opcional: isolamento físico em outra instância) ---
+      # Sem estas variáveis, o Cofre usa o mesmo servidor PostgreSQL com schema ng_vault.
+      # Para isolar em banco separado (ex.: Neon/Supabase com SSL), preencha no painel.
+      # VAULT_DB_URL formato: jdbc:postgresql://host:5432/db?sslmode=require
+      - key: VAULT_DB_URL
+        sync: false
+      - key: VAULT_DB_USERNAME
+        sync: false
+      - key: VAULT_DB_PASSWORD
+        sync: false
