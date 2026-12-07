@@ -7,6 +7,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -43,16 +44,25 @@ import java.util.UUID;
 public class AuthorizationServerConfig {
 
     private final NeuroGenProperties props;
+    private final Environment env;
 
-    public AuthorizationServerConfig(NeuroGenProperties props) {
+    public AuthorizationServerConfig(NeuroGenProperties props, Environment env) {
         this.props = props;
+        this.env = env;
     }
 
     @Bean
     public JWKSource<SecurityContext> jwkSource() {
-        RSAKey rsaKey = (props.getJwtPrivateKey() != null && !props.getJwtPrivateKey().isBlank())
-                ? loadRsaFromConfig()
-                : generateRsa();
+        boolean hasProdProfile = java.util.Arrays.asList(env.getActiveProfiles()).contains("prod");
+        boolean hasKeys = props.getJwtPrivateKey() != null && !props.getJwtPrivateKey().isBlank();
+
+        if (hasProdProfile && !hasKeys) {
+            throw new IllegalStateException(
+                "JWT_PRIVATE_KEY e JWT_PUBLIC_KEY são obrigatórios no perfil prod. " +
+                "Gere o par RSA conforme docs/deploy/README.md e configure no painel do Render.");
+        }
+
+        RSAKey rsaKey = hasKeys ? loadRsaFromConfig() : generateRsa();
         JWKSet jwkSet = new JWKSet(rsaKey);
         return new ImmutableJWKSet<>(jwkSet);
     }

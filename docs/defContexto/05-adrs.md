@@ -201,7 +201,7 @@ Negativas / trade-offs aceitos:
 - Plano gratuito **hiberna após 15 min sem tráfego**; a primeira requisição seguinte espera a aplicação subir novamente (Spring Boot em CPU fracionada leva alguns minutos). Mitigação: acessar a URL antes da apresentação.
 - PostgreSQL gratuito **expira 30 dias** após a criação (com 14 dias de carência). Aceitável para avaliação acadêmica.
 - **Vault no mesmo servidor PostgreSQL** (isolamento lógico por schema e datasource próprios), divergindo do isolamento físico do ADR-005. O perfil `prod` já aceita `VAULT_DB_URL/USERNAME/PASSWORD` para apontar o Cofre a outra instância sem mudança de código.
-- O par de chaves RSA do JWT é gerado em memória a cada inicialização: após hibernar/reiniciar, tokens antigos deixam de valer e é preciso novo login. Evolução: chave persistida em cofre de segredos (RNF-SEC.13).
+- ~~O par de chaves RSA do JWT é gerado em memória a cada inicialização~~ — **corrigido (branch chore/render-deploy)**: em perfil `prod`, `JWT_PRIVATE_KEY` e `JWT_PUBLIC_KEY` são obrigatórias; a aplicação recusa a inicialização se estiverem ausentes (*fail-fast*). Em `dev`/`test` o par efêmero é mantido. As variáveis são declaradas no `render.yaml` com `sync: false` para preenchimento manual no painel do Render. Instruções de geração em `docs/deploy/README.md`.
 
 ### Referências
 `render.yaml`, `Dockerfile`, `src/main/resources/application-prod.yml`, `docs/deploy/README.md`, ADR-002, ADR-005, ADR-008.
