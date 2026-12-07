@@ -18,7 +18,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * Configuração de segurança em três cadeias de filtro ordenadas:
@@ -34,8 +36,17 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    @Value("${neurogen.cors.allowed-origins:http://localhost:3000}")
-    private List<String> allowedOrigins;
+    // CSV de origens permitidas. Em prod, lido de NEUROGEN_CORS_ALLOWED_ORIGINS via
+    // application-prod.yml. Aceita tanto lista YAML quanto string separada por vírgulas.
+    @Value("${neurogen.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
+    private String allowedOriginsRaw;
+
+    private List<String> getAllowedOrigins() {
+        return Arrays.stream(allowedOriginsRaw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toList());
+    }
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/register",
@@ -47,14 +58,14 @@ public class SecurityConfig {
             "/swagger-ui/**",
             "/swagger-ui.html",
             "/actuator/health/**",
-            "/oauth2/jwks",
-            "/api/v1/dev/**"
+            "/oauth2/jwks"
+            // /api/v1/dev/** removido: DevController só existe no perfil "dev" (@Profile)
     };
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedOrigins(getAllowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With", "X-Vault-Session"));
         config.setExposedHeaders(List.of("Authorization", "X-Vault-Session"));
